@@ -1,4 +1,4 @@
-# PSP Mac Controller
+# PSPGo Remote
 
 Turn a **PSP Go** into a wireless remote for your Mac: the analog stick drives the cursor, the buttons map to clicks and keyboard shortcuts, and the built-in microphone dictates straight into [Superwhisper](https://superwhisper.com).
 
@@ -26,11 +26,11 @@ The PSP talks to the Mac either directly on your local network (**LAN**) or from
 
 ## Quick install (prebuilt, no toolchain)
 
-1. Download `psp-mac-controller-*-macos-pspgo.zip` from [Releases](../../releases/latest) and unzip it.
+1. Download `pspgo-remote-*-macos.zip` from [Releases](../../releases/latest) and unzip it.
 2. Install and open the Mac app:
 
    ```sh
-   cd psp-mac-controller
+   cd pspgo-remote
    xattr -dr com.apple.quarantine "PSP Go Remote.app"   # the app is ad-hoc signed, not notarized
    mv "PSP Go Remote.app" ~/Applications/
    open ~/Applications/"PSP Go Remote.app"
@@ -209,7 +209,7 @@ Switching desktops needs at least two Spaces and the shortcuts enabled in **Syst
 Paste this into Claude Code, Codex, Cursor or a similar agent, opened in a clone of this repo, with the PSP Go plugged in over USB:
 
 ```text
-Set up PSP Mac Controller from this repository on my Mac and my PSP Go.
+Set up PSPGo Remote from this repository on my Mac and my PSP Go.
 
 1. Read README.md fully before doing anything.
 2. Check prerequisites: macOS 13+, Xcode Command Line Tools, Python 3. If I want to build the
