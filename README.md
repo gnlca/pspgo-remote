@@ -17,14 +17,39 @@ The PSP talks to the Mac either directly on your local network (**LAN**) or from
 |---|---|
 | **PSP Go** | Running a custom firmware that can launch homebrew and load kernel modules, such as [ARK-4](https://github.com/PSP-Archive/ARK-4). Other PSP models work too, without the slide-to-lock feature and only with an external mic. |
 | **Mac** | macOS 13 or later, with the Xcode Command Line Tools (`xcode-select --install`). |
-| **PSP toolchain** | [PSPDEV](https://pspdev.github.io/) (`psp-gcc`, `psp-config`, PSPSDK with mbedTLS). Only needed to build the PSP app. |
+| **PSP toolchain** | [PSPDEV](https://pspdev.github.io/) (`psp-gcc`, `psp-config`, PSPSDK with mbedTLS). Only needed if you build from source. |
 | **Python 3** | For the install script (preinstalled on macOS). |
 | **Wi-Fi** | A **2.4 GHz** network that the PSP can join (802.11b; WPA2-AES or WPA, not WPA3-only). A phone hotspot works fine. |
 | *Optional* | [Superwhisper](https://superwhisper.com) for dictation, [BlackHole 2ch](https://existential.audio/blackhole/) for live dictation, [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) for remote use. |
 
 ---
 
-## Setup
+## Quick install (prebuilt, no toolchain)
+
+1. Download `psp-mac-controller-*-macos-pspgo.zip` from [Releases](../../releases/latest) and unzip it.
+2. Install and open the Mac app:
+
+   ```sh
+   cd psp-mac-controller
+   xattr -dr com.apple.quarantine "PSP Go Remote.app"   # the app is ad-hoc signed, not notarized
+   mv "PSP Go Remote.app" ~/Applications/
+   open ~/Applications/"PSP Go Remote.app"
+   ```
+
+   Grant **Accessibility** and **Local Network** access (see step 1 below).
+3. Put the PSP in **Settings → USB Connection**, plug it in and run:
+
+   ```sh
+   python3 install-psp.py "/Volumes/<PSP volume name>" --mode auto
+   ```
+
+4. Eject, **restart the Mac app**, then follow steps 4–5 below (Wi-Fi profile and launch).
+
+Prefer to build it yourself? Use the full setup below.
+
+---
+
+## Setup (from source)
 
 ### 1. Build and start the Mac app
 
@@ -176,3 +201,32 @@ Switching desktops needs at least two Spaces and the shortcuts enabled in **Syst
 - **`Tunnel pairing failed` / `LAN pairing failed`:** the keys differ. Rerun the install script and restart the Mac app.
 - **`Create a Wi-Fi profile` / `Wi-Fi profile failed`:** save a network in Infrastructure Mode. Make sure it is 2.4 GHz and not WPA3-only.
 - **Logs:** `~/Library/Logs/PSPGoRemote/app.log`.
+
+---
+
+## Build it with a coding agent
+
+Paste this into Claude Code, Codex, Cursor or a similar agent, opened in a clone of this repo, with the PSP Go plugged in over USB:
+
+```text
+Set up PSP Mac Controller from this repository on my Mac and my PSP Go.
+
+1. Read README.md fully before doing anything.
+2. Check prerequisites: macOS 13+, Xcode Command Line Tools, Python 3. If I want to build the
+   PSP app from source, install PSPDEV (https://pspdev.github.io/) and verify `psp-config` works;
+   otherwise use the prebuilt EBOOT.PBP and slidebridge.prx from the latest GitHub release.
+3. Build the Mac app with `sh mac/build.sh`, move it to ~/Applications, open it, and tell me
+   exactly which permissions to grant (Accessibility, Local Network). Wait for my confirmation.
+4. Build the PSP app (`make -C psp/slidebridge && make -C psp`) or place the prebuilt files at
+   psp/EBOOT.PBP and psp/slidebridge/slidebridge.prx.
+5. Ask me to put the PSP in USB mode, find the mounted volume (it contains PSP/GAME), then run
+   `python3 install-psp.py "<volume>" --mode auto`. Eject the volume safely afterwards.
+6. Restart the Mac app so it loads the new pairing key.
+7. Optional, only if I ask for remote access: set up a Cloudflare Tunnel as in the README and
+   rerun the install script with `--tunnel <hostname>`.
+8. Walk me through creating a 2.4 GHz Wi-Fi profile on the PSP and launching the app, then use
+   ~/Library/Logs/PSPGoRemote/app.log to confirm the controller connected.
+
+Rules: never print, commit or upload remote.cfg or the pairing key; never commit build outputs;
+ask before changing anything outside this repo except ~/Applications and the PSP volume.
+```
