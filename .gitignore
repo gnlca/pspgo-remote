@@ -1,0 +1,16 @@
+# Build outputs
+*.o
+*.elf
+*.prx
+psp/EBOOT.PBP
+psp/PARAM.SFO
+dist/
+
+# Local config and pairing keys (never commit)
+remote.cfg
+*.cfg
+
+# Personal / local files
+superwhisper-psp-meme.png
+.DS_Store
+._*
