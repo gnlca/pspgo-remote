@@ -1,0 +1,135 @@
+diff --git a/core/compat/psp/Makefile b/core/compat/psp/Makefile
+index 2e64cc9..d9dc897 100644
+--- a/core/compat/psp/Makefile
++++ b/core/compat/psp/Makefile
+@@ -3,6 +3,7 @@ TARGET = pspcompat
+ C_OBJS = \
+ 	main.o \
+ 	wpa2.o  \
++	wifi.o  \
+ 	cwpatch.o \
+ 	syspatch.o \
+ 	high_mem.o  \
+diff --git a/core/compat/psp/syspatch.c b/core/compat/psp/syspatch.c
+index 3323758..1ea6674 100644
+--- a/core/compat/psp/syspatch.c
++++ b/core/compat/psp/syspatch.c
+@@ -14,6 +14,7 @@
+ #include <pspsysevent.h>
+ #include <functions.h>
+ #include "region_free.h"
++#include "wifi.h"
+ #include "libs/graphics/graphics.h"
+ 
+ extern u32 psp_model;
+@@ -215,6 +216,12 @@ void PSPOnModuleStart(SceModule2 * mod){
+     if (strcmp(mod->modname, "sceWlan_Driver") == 0) {
+         patch_sceWlan_Driver(mod);
+         patch_Libertas_MAC(mod);
++        patchWifiDriver(mod);
++        goto flush;
++    }
++
++    if (strcmp(mod->modname, "sceWlanFirmVoyager_driver") == 0) {
++        patchWifiChip(mod);
+         goto flush;
+     }
+ 
+diff --git a/core/compat/psp/wifi.c b/core/compat/psp/wifi.c
+new file mode 100644
+index 0000000..b46ce19
+--- /dev/null
++++ b/core/compat/psp/wifi.c
+@@ -0,0 +1,77 @@
++#include <pspsdk.h>
++#include <macros.h>
++#include "wifi.h"
++
++// Lets the PSP see and join current Wi-Fi networks, on 6.61 with the Voyager chip.
++// Every word is checked first, so another driver or firmware is left alone.
++
++// { offset in the module, old, new }
++typedef struct { u32 offset, old, fixed; } WifiPatch;
++
++static const WifiPatch driver_patches[] = {
++    { 0x0843c, 0x10600004, 0x10000004 }, // keep WPA2 when a network also offers WPA (kubukoz/psp-wpa2first)
++    // Entering power save becomes leaving it. The chip would sleep and count on beacons to
++    // learn that data is waiting, so without them the connection goes silent and drops.
++    { 0x0e344, 0x1249001b, 0x12490029 },
++    { 0x12f5c, 0x2e2a0181, 0x2e2a0800 }, // read up to 2048 bytes of beacon elements, not 384
++};
++
++// Firmware of the chip. While joining it asks the network for an answer and takes that
++// instead of a beacon, because it does not receive the beacons sent at 6 Mbps. It also
++// asks to join as 802.11g (0x2090, ArnayG/psp-iphone-hotspot). The rest are block CRCs.
++static const WifiPatch chip_patches[] = {
++    { 0x00f80, 0x000095c5, 0x00004d0f },
++    { 0x00fe4, 0xf14fea15, 0x8508298f },
++    { 0x01054, 0x0000ae59, 0x00004d21 },
++    { 0x011f4, 0x1a40ceb8, 0xb5410b44 },
++    { 0x02090, 0x780049e5, 0x200149e5 },
++    { 0x02274, 0x77cdbb11, 0xa627fff2 },
++    { 0x046b8, 0xd00c2800, 0x46c02800 },
++    { 0x04794, 0xdb88441b, 0x5994ad41 },
++    { 0x0b414, 0x7843b5f8, 0x47702001 },
++    { 0x0b418, 0x78001c04, 0x48124669 },
++    { 0x0b41c, 0x4927021b, 0x28027800 },
++    { 0x0b420, 0x04434318, 0x202fd001 },
++    { 0x0b424, 0x22020c5b, 0x20054770 },
++    { 0x0b428, 0x68082b48, 0x28804770 },
++    { 0x0b42c, 0x4e24d13d, 0x2001d302 },
++    { 0x0b430, 0x1c377aa3, 0x52a82246 },
++    { 0x0b434, 0x1c253fff, 0x64504a0c },
++    { 0x0b438, 0x3f413508, 0x47706311 },
++    { 0x0b43c, 0xd01f2b00, 0x7834b510 },
++    { 0x0b440, 0xd1342b01, 0xf898f006 },
++    { 0x0b444, 0xd10b2800, 0xd40307a4 },
++    { 0x0b448, 0xfd1ef007, 0xf804f000 },
++    { 0x0b44c, 0x6048491b, 0xf802f000 },
++    { 0x0b450, 0x60886838, 0x46c0bd10 },
++    { 0x0b454, 0x60c86af0, 0x46c04778 },
++    { 0x0b458, 0x61086b30, 0xe59fc000 },
++    { 0x0b45c, 0x60082001, 0xe12fff1c },
++    { 0x0b460, 0xf00878e8, 0xc0004289 },
++    { 0x0b464, 0x4817fb5f, 0xc0015180 },
++    { 0x0b468, 0x1d286038, 0xc00146e8 },
++    { 0x0b480, 0xa240bafa, 0xedbd6781 },
++    { 0x0ed08, 0x202f4669, 0xfc9ef7fc },
++    { 0x0ee40, 0xb19985cb, 0xbdf82e4b },
++};
++
++static void apply(SceModule2* mod, const WifiPatch* patches, int n)
++{
++    int i;
++    for (i=0; i<n; i++) {
++        if (_lw(mod->text_addr + patches[i].offset) != patches[i].old) return;
++    }
++    for (i=0; i<n; i++) {
++        _sw(patches[i].fixed, mod->text_addr + patches[i].offset);
++    }
++}
++
++void patchWifiDriver(SceModule2* mod)
++{
++    if (mod->text_size > 0x12f5c) apply(mod, driver_patches, NELEMS(driver_patches));
++}
++
++void patchWifiChip(SceModule2* mod)
++{
++    if (mod->text_size > 0xee40) apply(mod, chip_patches, NELEMS(chip_patches));
++}
+diff --git a/core/compat/psp/wifi.h b/core/compat/psp/wifi.h
+new file mode 100644
+index 0000000..264e5af
+--- /dev/null
++++ b/core/compat/psp/wifi.h
+@@ -0,0 +1,9 @@
++#ifndef WIFI_H
++#define WIFI_H
++
++#include <module2.h>
++
++void patchWifiDriver(SceModule2* mod);
++void patchWifiChip(SceModule2* mod);
++
++#endif
