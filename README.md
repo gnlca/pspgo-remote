@@ -96,6 +96,8 @@ make -C psp               # the remote app -> psp/EBOOT.PBP
 
 On the PSP, go to **Settings → Network Settings → Infrastructure Mode** and save a connection to a network that can reach the Mac. The app uses **profile 1** by default. On the error/retry screen you can pick another profile with **← / →** and switch the route mode with **R**.
 
+If the PSP does not find or join your network, see the [Wi-Fi firmware](psp/firmware/README.md) for ARK-4.
+
 ### 5. Launch
 
 Turn on the **WLAN switch** and open **Game → System Storage → PSP Go Remote**. The top-right status shows `SYNCING`, then `LAN` or `TUNNEL` once it is connected.
@@ -199,7 +201,7 @@ Switching desktops needs at least two Spaces and the shortcuts enabled in **Syst
 - **Cursor doesn't move:** check the Accessibility permission, then restart the app.
 - **`Mac LAN unreachable`:** the Mac IP changed (rerun the install script) or the firewall blocks port 45873.
 - **`Tunnel pairing failed` / `LAN pairing failed`:** the keys differ. Rerun the install script and restart the Mac app.
-- **`Create a Wi-Fi profile` / `Wi-Fi profile failed`:** save a network in Infrastructure Mode. Make sure it is 2.4 GHz and not WPA3-only.
+- **`Create a Wi-Fi profile` / `Wi-Fi profile failed`:** save a network in Infrastructure Mode. Make sure it is 2.4 GHz and not WPA3-only. For networks the PSP cannot find or join, see the [Wi-Fi firmware](psp/firmware/README.md).
 - **Logs:** `~/Library/Logs/PSPGoRemote/app.log`.
 
 ---
